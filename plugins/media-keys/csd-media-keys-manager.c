@@ -875,6 +875,26 @@ get_stream_for_device_id (CsdMediaKeysManager *manager,
 }
 #endif /* HAVE_GUDEV */
 
+/* A sound setting, or @fallback where a cinnamon-desktop without it (stock)
+ * doesn't have it: reading a missing key would abort */
+static gboolean
+sound_setting_is_on (GSettings  *settings,
+                     const char *key,
+                     const char *fallback)
+{
+        g_autoptr(GSettingsSchema) schema = NULL;
+
+        g_object_get (settings, "settings-schema", &schema, NULL);
+        if (schema == NULL)
+                return FALSE;
+        if (!g_settings_schema_has_key (schema, key))
+                key = fallback;
+        if (!g_settings_schema_has_key (schema, key))
+                return FALSE;
+
+        return g_settings_get_boolean (settings, key);
+}
+
 static void
 do_sound_action (CsdMediaKeysManager *manager,
 		 guint                deviceid,
@@ -905,7 +925,9 @@ do_sound_action (CsdMediaKeysManager *manager,
         if (stream == NULL)
                 return;
 
-        if (g_settings_get_boolean (manager->priv->sound_settings, "allow-amplified-volume")) {
+        if (sound_setting_is_on (manager->priv->sound_settings,
+                                 is_source_stream ? "allow-amplified-mic" : "allow-amplified-volume",
+                                 "allow-amplified-volume")) {
                 osd_max_vol = 150;
                 max_vol_pa = MIN ((guint) PA_VOLUME_NORM * 1.5, PA_VOLUME_MAX);
         }
